@@ -75,12 +75,14 @@ Whenever the ingest/collector system receives
 
 The Processor would have set following dependency for each of the data set.
 * Accounts data processor & Products data processor are simple with only in-order processing dependency.
-    * `event(RAW_ACCOUNTS)
+    * ```
+                 event(RAW_ACCOUNTS)
 			.set("currentDay").fromHeader("CURRENT_BUSINESS_DATE") // create an alias
-		.notify("webhook-URL")`
+		.notify("webhook-URL")```
 		
 * Transactions data processor dependency can be expressed as following
-    * `event(ACCOUNTS)
+    * ```
+                event(ACCOUNTS)
 		.and()
 		.event(PRODUCTS)
 		.and()
@@ -89,10 +91,11 @@ The Processor would have set following dependency for each of the data set.
 		.is(ACCOUNTS, currentDay).gte(RAW_TRANSACTIONS, currentDay)
 		.and()
 		.is(PRODUCTS, currentDay).gte(RAW_TRANSACTIONS, currentDay)
-		.notify("webhook-URL-transaction-processor")`
+		.notify("webhook-URL-transaction-processor")```
 		
 * Positions data processor dependency can be expressed as following
-    * `event(ACCOUNTS)
+    * ```
+                 event(ACCOUNTS)
 		.and()
 		.event(PRODUCTS)
 		.and()
@@ -107,7 +110,7 @@ The Processor would have set following dependency for each of the data set.
 		.is(TRANSACTIONS, currentDay).eq(RAW_POSITIONS, currentDay)
 		.and()
 		.groupBy(partition, snaphotVersion)
-		.notify("webhook-URL-positions-processor")`
+		.notify("webhook-URL-positions-processor")```
 		
 		
 
