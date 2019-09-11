@@ -29,7 +29,7 @@ Following are the rules to process each of the data set.
       * Positions data of Partition `P4` should have been processed exactly up to `6-Jun Update 2`
 
 
-## How did I handled such dependencies ? 
+## Handling dependencies ? 
 
 Using **DMC**. _**Data Movement controller**_ is an event driven system providing 
   * ability to declare dependencies among events using a builder (plain string is supported hence can also viewed as a very simple DSL)
@@ -58,7 +58,7 @@ Dependencies can be expressed using `event.name`, `event.headers` and `operators
 
 (All Options can be found here https://github.com/mageshwaranr/dmc/blob/master/dmc-spec/src/main/java/com/thoongatechies/dmc/spec/def/SpecBuilder.java)
 
-Sample test case can be found here https://github.com/mageshwaranr/dmc/blob/master/dmc-spec/src/test/java/com/thoongatechies/dmc/spec/service/SpecServiceImplTest.java 
+Sample dependency expression can be found in the following test case https://github.com/mageshwaranr/dmc/blob/master/dmc-spec/src/test/java/com/thoongatechies/dmc/spec/service/SpecServiceImplTest.java 
 
 (_TODO_: Write more documentation on this)
 
