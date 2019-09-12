@@ -1,4 +1,4 @@
-In Fintech industry, it's very common for reporting systems to consume raw data (often snapshotted) from several sources and provide consistent refined data (reports) to other systems and end consumers. Managing dependencies while generating refined data and at the same time guaranteing data consistency at times becomes quite complex. With in a single enterprise, it's quite common to observe several pointed solutions to address this. Here, is one way to solve that problem in an event driven manner with dependencies explicitly declared. 
+In Fintech industry, it's very common for reporting systems to consume raw data (often snapshotted) from several sources and provide consistent refined data (reports) to other systems and end consumers. Managing dependencies while generating refined data and at the same time guaranteeing data consistency at times becomes quite complex. With in a single enterprise, it's quite common to observe several pointed solutions to address this. Here, is one way to solve that problem in an event driven manner with dependencies explicitly declared. 
 
 ## Problem Statement
 
@@ -36,6 +36,8 @@ Using **DMC**. _**Data Movement controller**_ is an event driven system providin
   * ability to notify when a dependency condition is met.
 
 `DMC` will acts as a central hub around which the entire data pipeline can be build. Being a central system, it can very easily provide sufficient operational visibility and monitoring.
+
+**Note:** DMC alone can't guarantee data-consistency with respect to consumers. You would need a service like `data-readiness` which captures that all processing for a particular time period is complete and the group of data set is now ready to exposed to down-stream systems/ consumers. More on this, will follow.
 
 ### Event data model
 Event typically contains a 
