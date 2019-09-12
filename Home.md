@@ -37,7 +37,8 @@ Using **DMC**. _**Data Movement controller**_ is an event driven system providin
 
 `DMC` will acts as a central hub around which the entire data pipeline can be build. Being a central system, it can very easily provide sufficient operational visibility and monitoring.
 
-**Note:** DMC alone can't guarantee data-consistency with respect to consumers. You would need a service like `data-readiness` which captures that all processing for a particular time period is complete and the group of data set is now ready to exposed to down-stream systems/ consumers. More on this, will follow.
+### Data Consistency from Consumption view point
+**DMC** alone can't guarantee data-consistency with respect to consumers. The data-sets are processed incrementally and hence newer tuples of some data set could be exposed to the consumers with some other data-sets are still holding older tuples. Data consistency will be guaranteed only at a data-set level by DMC.  You would need a service like `data-readiness` which captures versioning information of each data-sets, marks it to latest once all the datasets are loaded for today. DMC could notify `data-readiness` when such a condition is met but DMC won't do this by itself.  More on this, will follow.
 
 ### Event data model
 Event typically contains a 
