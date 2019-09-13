@@ -117,4 +117,8 @@ The Processor would have set following dependency for each of the data set.
 		
 		
 
-TODO: Diagram illustration of Position data load over two days 
+### Rules Configured Snapshot
+![Illustration Rules](https://github.com/mageshwaranr/dmc/blob/master/docs/IllustrationRules.png)
+
+### Event Flow
+![System Behavior on Events Flow](https://github.com/mageshwaranr/dmc/blob/master/docs/Event_Illustration.gif)
