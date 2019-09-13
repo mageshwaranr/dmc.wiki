@@ -1,4 +1,4 @@
-We will try to explain the where _**DMC**_ can be used using an example.
+We will try to explain the where _**DMC**_ can be used in an example.
 
 ## Example Scenario
 A reporting system (data warehouse) receives following dataset from external sources / OLTP systems.
