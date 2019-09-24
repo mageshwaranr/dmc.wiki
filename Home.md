@@ -82,7 +82,7 @@ It looks like below
 
  A POST operation to `/v1/dependency/instance/event` will create this.
 
- ## Receiving notifications
+ ## Receive notifications
 
  When the dependency condition specified in a rule mets, the corresponding callbacks will be notified with following payload structure
 
