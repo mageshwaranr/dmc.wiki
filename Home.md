@@ -1,82 +1,95 @@
-We will try to explain the where _**DMC**_ can be used in an example.
+# DMC 
 
-## Example Scenario
-A reporting system (data warehouse) receives following dataset from external sources / OLTP systems.
+**Data movement controller** (DMC) is an event based dependency management system. It let's user define dependency / relationship among events and notifies when the dependency is met.
+It consists of 
+- a set of REST APIs to let user define event dependencies as a rule and configure callbacks/notifications. 
+- a http interface to listen to events
+- a rule builder to express dependencies between events
+- an async notifier.
 
-* Accounts data (frequency: multiple times a day, source: external / firmwide system)
-* Products data (frequency: daily once, source: external / firmwide system)
-* Transactions data ( frequency: once a day per partition, source: OLTP system )
-    * The data is custom partitioned in several buckets (say P1, P2.. Px) . The partition criteria is hard and consistent meaning a customer will always be in a particular partition.
-*  Positions data ( frequency: once a day per partition, source: OLTP system )
-    *  The data is custom partitioned in several buckets  (say P1, P2.. Px).
+Though, this can be viewed as a CEP system (listening to events and correlating them), DMC has purpose build intelligence to automically scope events in context of a rule and expire old events, hence very relevent in managing data-set dependencies in a data warehouse or similar.
 
-Following are the rules to process each of the data set.
-*  Accounts (dimension) data doesn't have dependencies with any other data set.
-*  Products  (dimension) data doesn't have dependencies with other data set.
-*  Transaction (fact) data processing has dependency on processed Accounts data (today) & Products data (today) along with incoming data transaction data (today). Following dependency criteria applies
-    *  To process Transaction data of 6-Jun, Account data of 6 Jun and Products data of 6 Jun should have been processed. It's okay even if Accounts data of 7-Jun is processed.
-*  Positions (fact) data has dependency on processed Accounts (today), Products (today) , Transaction data (today) and Positions data (yesterday). Following dependency criteria applies.
-      * To process Positions data of `6-Jun` data of a partition `P4`, following conditions should be met.
-        * Account data should have been processed at least up to `6-Jun`
-        * Product data should have been processed at least up to `6-Jun`
-        * Transaction data of partition `P4` should have been processed for `6-Jun`
+In context of DMC, events are often Job triggers like START_DATASET_1 processing and DMC notifices the actual job once their dependencies (or) pre-conditions are met. Notifications are sent via web-hook easily extendable to something like Kafka. Events has headers (key, value pairs) using which one can be correlated with other event.
 
+## How to use it ?
 
-## Data processing system
-	1. Data processing system publishes an Event whenever a new data set is received
-	2. Data processing system publishes an event a data set processing is completed.
-	3. Data processing can listening to a web-hook notifications / Queue to start data processing.
+All of the below are avaialble as an API and as an Java Library driven so you get the benefits of syntax check.
 
-### Illustration of Rules Configured
-Following snapshot shows the rule configured in **DMC** via the REST APIs.
+## Define a Rule
 
-![Illustration Rules](https://github.com/mageshwaranr/dmc/blob/master/docs/IllustrationRules.png)
+Rule consists of 
+- spec (captures dependencies between events using their headers)
+- callbacks that needs to be notified.
 
+Spec will look like below
 
-### Illustration of Events Flow
-![System Behavior on Events Flow](https://github.com/mageshwaranr/dmc/blob/master/docs/Event_Illustration.gif)
+```java
+        // Create a spec capturing dependencies between events using their headers
+        // More examples at com.thoongatechies.dmc.spec.service.SpecServiceImplTest
+        Spec spec = SpecBuilder.newBuilder()
+                .event("DATASET_1_COMPLETED")
+                    .set("srcVersion").fromHeader("assemblyId") // rename & choose required headers from event
+                    .set("customerId").fromHeader("customerId")
+                .and()      // express and criteria between two events
+                .event("DATASET_2_COMPLETED")
+                    .set("srcVersion").fromHeader("assemblyId")
+                    .set("customerId").fromHeader("customerId")
+                .groupBy("srcVersion","customerId") // short cut for specifying e1.metadata1
+                // in the notification message, you configure the required data
+                    .addToResponse("version").fromHeader("srcVersion")  // ability to pick selective meta-data
+                    .addToResponse("customerId").fromHeader("customerId")
+                .build();
+```
+A callback (web-hook) will look like below
+```java
+        // Create a callback URL to notify DATASET_3
+        CallbackDefinition callback = CallbackDefinition.newBuilder()
+                .withName("DataSet3_Processor")
+                .withUrl("http://somedomain.com/post/jobs")
+                .build();
+```
 
-### DMC Rules
-The rules will look like below. (Refresh the page to view flow/animation) 
+Rule is a binding of both, which will look like below.
+```java
+        // create a rule binding the spec and callback information together
+        RuleDefinition rule = RuleDefinition.newBuilder()
+                .withName("Trigger DataSet_3 on completion of 1 and 2")
+                .withExpression(spec.toString())
+                .withCallbacks(Lists.fixedSize.of(callback))
+                .build();
+```
 
-The Processor would have set following dependency for each of the data set.
-* Accounts data processor & Products data processor are simple with only in-order processing dependency.
-    * ```
-                 event(RAW_ACCOUNTS)
-			.set("currentDay").fromHeader("CURRENT_BUSINESS_DATE") // create an alias
-		.notify("webhook-URL")```
-		
-* Transactions data processor dependency can be expressed as following
-    * ```
-                event(ACCOUNTS)
-		.and()
-		.event(PRODUCTS)
-		.and()
-		.event(RAW_TRANSACTIONS)
-		.and()
-		.is(ACCOUNTS, currentDay).gte(RAW_TRANSACTIONS, currentDay)
-		.and()
-		.is(PRODUCTS, currentDay).gte(RAW_TRANSACTIONS, currentDay)
-		.notify("webhook-URL-transaction-processor")```
-		
-* Positions data processor dependency can be expressed as following
-    * ```
-                 event(ACCOUNTS)
-		.and()
-		.event(PRODUCTS)
-		.and()
-		.event(TRANSACTIONS)
-		.and()
-		.event(RAW_POSITIONS)
-		.and()
-		.is(ACCOUNTS, currentDay).gte(RAW_POSITIONS, currentDay)
-		.and()
-		.is(PRODUCTS, currentDay).gte(RAW_POSITIONS, currentDay)
-		.and()
-		.is(TRANSACTIONS, currentDay).eq(RAW_POSITIONS, currentDay)
-		.and()
-		.groupBy(partition, snaphotVersion)
-		.notify("webhook-URL-positions-processor")```
-		
-		
+RuleDefinition is a REST resource. A POST Operation to `/v1/dependency/definition/rule` will create this.
 
+##  Publish events to DMC
+
+A Event has following key information.
+- name e.g., DATASET_1_COMPLETED
+- qualifier ( a.k.a headers) , a set of key values
+- data, a set of key-values but never understood by the system. Will be simply passed back in notifications. Typically used to pass some context information
+
+Note that, a event could match `n` no. of rules based on the name. Evaluation will happen using headers, group by and other criteria's specified.
+
+It looks like below
+```java
+        Event.newBuilder()
+                .withName("DATASET_1_COMPLETED")
+                .withOwner("System1")
+                .withOccuredAt(new Date())
+                .withQualifier(UnifiedMap.newWithKeysValues("assemblyId","uuid","customerId",25))
+                .build();
+```
+
+ A POST operation to `/v1/dependency/instance/event` will create this.
+
+ ## Receiving notifications
+
+ When the dependency condition specified in a rule mets, the corresponding callbacks will be notified with following payload structure
+
+ ```java
+    {
+        "rule" : { ... }, //rule_definition
+        "events" : [ ], //all events matched against this rule
+        "qualifier" : { } // key-values of response headers.  specified as the response metadata in the rule.
+    }
+ ```
